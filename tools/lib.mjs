@@ -113,7 +113,15 @@ export function validateData(dataDir, { now = new Date() } = {}) {
 
   for (const { file, data } of apps.values()) {
     const seen = new Set();
+    const features = new Set();
+    for (const feature of data.features || []) {
+      if (features.has(feature.id)) errors.push(`${file}: feature "${feature.id}" is listed twice`);
+      features.add(feature.id);
+    }
     for (const link of data.alternatives) {
+      for (const id of Object.keys(link.features || {})) {
+        if (!features.has(id)) errors.push(`${file}: alternative "${link.id}" references unknown feature "${id}"`);
+      }
       if (!alternatives.has(link.id)) {
         errors.push(`${file}: alternative "${link.id}" does not exist in data/alternatives/`);
       }

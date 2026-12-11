@@ -12,9 +12,23 @@ homepage: https://example.com
 verified: false             # true only after complete independent review (docs/VERIFICATION.md)
 # verified_on: YYYY-MM-DD   # required only when verified is true; review date in UTC
 
+# Optional comparison rows. Every known status needs a direct evidence URL.
+# features:
+#   - id: example-workflow
+#     name: Example workflow
+#     windows:
+#       status: unknown     # supported | partial | unsupported | unknown
+#       notes: Describe relevant versions, editions and limitations.
+#       sources: [https://example.com/evidence]
+
 alternatives:
   - id: alternative-id      # must exist in data/alternatives/
     fit: partial            # full | good | partial | minimal
+    # features:
+    #   example-workflow:   # must match an id in the app's features array
+    #     status: unknown   # omitted features also mean unknown
+    #     notes: Describe relevant versions, editions and limitations.
+    #     sources: [https://example.com/evidence]
     file_formats:
       import: []            # lowercase extensions, e.g. [dwg, dxf]
       export: []

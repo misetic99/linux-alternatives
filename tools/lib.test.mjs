@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { parse } from "yaml";
 import { validateData, buildDist, summariseReports, loadData, REPO_ROOT } from "./lib.mjs";
 
 function makeData(files) {
@@ -31,6 +32,42 @@ alternatives:
   - id: foo
     fit: good
 `;
+
+test("feature evidence and app-scoped ids are validated and survive the JSON build", () => {
+  const supported = { status: "supported", sources: ["https://example.org/feature"] };
+  const dataset = {
+    ...parse(APP), features: [{ id: "workflow", name: "Workflow", windows: supported }],
+    alternatives: [{ id: "foo", fit: "partial", features: { workflow: { status: "partial", notes: "Version 2: export only.", sources: ["https://example.org/limits"] } } }],
+  };
+  const directory = (data) => makeData({ "alternatives/foo.yaml": ALT, "apps/bar.yaml": JSON.stringify(data) });
+  const dir = directory(dataset);
+  assert.deepEqual(validateData(dir), []);
+  const built = buildDist(dir).apps[0];
+  assert.deepEqual(built.features, dataset.features);
+  assert.deepEqual(built.alternatives[0].features, dataset.alternatives[0].features);
+  assert.equal(built.verified, false);
+  for (const status of ["supported", "partial", "unsupported", "unknown"]) {
+    const changed = structuredClone(dataset);
+    changed.features[0].windows = status === "unknown" ? { status } : { ...supported, status, notes: "Version 2 scope." };
+    assert.deepEqual(validateData(directory(changed)), []);
+  }
+  for (const support of [
+    { status: "yes" }, { status: "supported" }, { status: "unsupported", sources: [] },
+    { status: "partial", sources: supported.sources },
+    { status: "partial", notes: "", sources: supported.sources },
+    { status: "supported", sources: ["javascript:bad"] },
+  ]) {
+    const changed = structuredClone(dataset);
+    changed.features[0].windows = support;
+    assert.ok(validateData(directory(changed)).length > 0, JSON.stringify(support));
+  }
+  const duplicate = structuredClone(dataset);
+  duplicate.features.push({ ...duplicate.features[0], name: "Other label" });
+  assert.ok(validateData(directory(duplicate)).some((error) => error.includes('feature "workflow" is listed twice')));
+  const missing = structuredClone(dataset);
+  delete missing.features;
+  assert.ok(validateData(directory(missing)).some((error) => error.includes('references unknown feature "workflow"')));
+});
 const REPORT = (extra = {}) =>
   Object.entries({
     app: "bar",

@@ -220,6 +220,24 @@ select { max-width: 100%; padding: 10px 12px; font: inherit; font-size: 14px; co
 .dialog-head h2 { margin: 0; font-size: 22px; overflow-wrap: anywhere; }
 .dialog-head .btn { flex: none; }
 .dialog-body { padding: 20px 22px; }
+.dialog-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 18px 0; border-bottom: 1px solid var(--line); }
+.dialog-tab { font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; padding: 12px 14px; color: var(--text-2); background: transparent; border: 0; border-bottom: 2px solid transparent; }
+.dialog-tab[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); background: var(--gold-soft); }
+.feature-comparison { min-width: 0; }
+.feature-comparison h3 { margin: 22px 0 12px; }
+.comparison-filter { display: flex; align-items: center; gap: 10px; margin: 18px 0; font-size: 14px; }
+.comparison-filter input { width: auto; margin: 0; accent-color: var(--accent); }
+.comparison-empty { padding: 16px; border: 1px solid var(--line-2); border-radius: var(--r); color: var(--text-2); }
+.comparison-table th, .comparison-table td { min-width: 170px; max-width: 280px; overflow-wrap: anywhere; }
+.comparison-table th { text-transform: none; letter-spacing: 0; color: var(--text); font-size: 14px; }
+.comparison-table th[scope="row"] { position: sticky; left: 0; background: var(--bg-2); }
+.comparison-table td { font-size: 14px; }
+.comparison-table p { margin: 8px 0; }
+.comparison-table .sources { margin-top: 8px; }
+.feature-supported { color: var(--full); }
+.feature-partial { color: var(--partial); }
+.feature-unsupported { color: var(--minimal); }
+.feature-unknown { color: var(--text-2); }
 .detail-alternatives { display: grid; gap: 20px; }
 .detail-alternatives > .alt { padding: 18px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r); min-width: 0; }
 .install-panel { margin-top: 16px; }

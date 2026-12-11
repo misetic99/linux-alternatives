@@ -25,6 +25,7 @@ class Node {
   addEventListener(name, callback) { this.events[name] = callback; }
   showModal() { this.open = true; }
   close() { this.open = false; }
+  focus() { this.focused = true; }
 }
 
 async function render(apps) {
@@ -106,7 +107,7 @@ test("community text stays literal and unsafe source and homepage links are omit
   })])).open();
   assert.ok(results.textContent.includes(literal));
   assert.equal(find(results, "img").length, 0);
-  assert.deepEqual(find(results, "a").map((node) => node.href), ["https://example.org/source"]);
+  assert.deepEqual(find(results, "a").map((node) => node.href), ["https://example.org/source", "https://example.org/source"]);
   assert.equal(find(results, "code").some((node) => node.textContent.startsWith("sudo")), false);
 });
 
@@ -140,4 +141,83 @@ test("all installation options are visible and distribution changes keep cross-d
   assert.equal(nodes.distro.value, "fedora");
   find(details, "button")[0].events.click();
   assert.equal(details.open, false);
+});
+
+test("comparison tabs support keyboard navigation, preserve panel state and reset on reopening", async () => {
+  const nodes = await render([app()]);
+  const dialog = nodes.open();
+  const tabs = find(dialog, "button").filter((node) => node.attributes.role === "tab");
+  const panels = find(dialog, "div").filter((node) => node.attributes.role === "tabpanel");
+  assert.deepEqual(tabs.map((tab) => tab.attributes["aria-selected"]), ["true", "false"]);
+  assert.deepEqual(panels.map((panel) => panel.hidden), [false, true]);
+  assert.equal(tabs[1].attributes["aria-controls"], panels[1].id);
+  assert.equal(panels[1].attributes["aria-labelledby"], tabs[1].id);
+  let prevented = false;
+  tabs[0].events.keydown({ key: "ArrowRight", preventDefault() { prevented = true; } });
+  assert.equal(prevented, true);
+  assert.equal(tabs[1].focused, true);
+  assert.equal(tabs[1].tabIndex, 0);
+  assert.equal(tabs[0].tabIndex, -1);
+  assert.deepEqual(panels.map((panel) => panel.hidden), [true, false]);
+  assert.match(panels[1].textContent, /Detailed feature support has not been documented/);
+  assert.match(panels[1].textContent, /No alternatives listed yet/);
+  tabs[1].events.keydown({ key: "Home", preventDefault() {} });
+  assert.equal(panels[0].hidden, false);
+  tabs[0].events.keydown({ key: "ArrowLeft", preventDefault() {} });
+  assert.equal(panels[1].hidden, false);
+  tabs[1].events.click();
+  find(dialog, "button")[0].events.click();
+  nodes.open();
+  assert.equal(find(dialog, "button").filter((node) => node.attributes.role === "tab")[0].attributes["aria-selected"], "true");
+});
+
+test("feature matrix shows evidence, unknowns and only documented differences when filtered", async () => {
+  const literal = '<img src=x onerror="bad()">';
+  const supported = { status: "supported", sources: ["https://example.org/evidence"] };
+  const dialog = (await render([app({
+    features: [
+      { id: "matching", name: "Matching workflow", windows: supported },
+      { id: "different", name: "Different workflow", windows: supported },
+      { id: "unknown", name: "Unrecorded workflow", windows: supported },
+      { id: "limited", name: literal, windows: supported },
+    ],
+    alternatives: [{ id: "editor", fit: "partial", features: {
+      matching: supported,
+      different: { status: "unsupported", sources: ["https://example.org/limits"] },
+      limited: { status: "partial", notes: literal, sources: ["javascript:bad", "https://example.org/partial"] },
+    }, file_formats: { import: ["abc"] }, alternative: { name: "Editor", install: [] } }],
+  })])).open();
+  const panel = find(dialog, "div").find((node) => node.id === "panel-features");
+  const table = find(panel, "table")[0];
+  assert.match(table.textContent, /ExampleEditor/);
+  assert.match(table.textContent, /Supported/);
+  assert.match(table.textContent, /Not supported/);
+  assert.match(table.textContent, /Partial support/);
+  assert.match(table.textContent, /Unknown/);
+  assert.ok(table.textContent.includes(literal));
+  assert.equal(find(table, "img").length, 0);
+  assert.ok(find(table, "a").every((node) => node.href.startsWith("https://")));
+  assert.match(panel.textContent, /Opens formatsabc/);
+  assert.match(panel.textContent, /Known missing featuresNot documented/);
+  const checkbox = find(panel, "input")[0];
+  checkbox.checked = true;
+  checkbox.events.change();
+  assert.doesNotMatch(table.textContent, /Matching workflow|Unrecorded workflow/);
+  assert.match(table.textContent, /Different workflow/);
+  checkbox.checked = false;
+  checkbox.events.change();
+  assert.match(table.textContent, /Matching workflow/);
+});
+
+test("matching known support and unknown cells do not become documented differences", async () => {
+  const dialog = (await render([app({
+    features: [{ id: "workflow", name: "Workflow", windows: { status: "supported" } }],
+    alternatives: [{ id: "editor", fit: "good", alternative: { name: "Editor", install: [] } }],
+  })])).open();
+  const checkbox = find(dialog, "input")[0];
+  checkbox.checked = true;
+  checkbox.events.change();
+  assert.equal(find(dialog, "tbody")[0].children.length, 0);
+  const message = find(dialog, "p").find((node) => node.textContent.startsWith("No documented differences."));
+  assert.equal(message.hidden, false);
 });

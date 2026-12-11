@@ -28,8 +28,14 @@ export function collectLinks(entries) {
     if (kind === "app") {
       add(data.homepage, "homepage");
       add(data.wine?.appdb_url, "wine.appdb_url");
+      for (const [i, feature] of (data.features || []).entries()) {
+        for (const [j, source] of (feature.windows.sources || []).entries()) add(source, `features[${i}].windows.sources[${j}]`);
+      }
       for (const [i, alternative] of data.alternatives.entries()) {
         for (const [j, source] of (alternative.sources || []).entries()) add(source, `alternatives[${i}].sources[${j}]`);
+        for (const [id, support] of Object.entries(alternative.features || {})) {
+          for (const [j, source] of (support.sources || []).entries()) add(source, `alternatives[${i}].features.${id}.sources[${j}]`);
+        }
       }
     } else if (kind === "alternative") {
       add(data.homepage, "homepage");

@@ -43,6 +43,14 @@ Same vocabulary as WineHQ and ProtonDB: `platinum` (perfect out of the box), `go
 - **Use your own words.** Do not paste text from other databases or vendor marketing pages.
 - **Slugs.** Lowercase, hyphens only, no version numbers in app ids (`autocad`, not `autocad-2024`; put the version in reports).
 
+## Feature comparisons
+
+An app may define an optional `features` array. Each row has a unique `id`, a short `name` and a `windows` support object. Each alternative link can add a `features` map keyed by those row ids. Support objects contain `status` (`supported`, `partial`, `unsupported` or `unknown`), optional `notes`, and `sources`. Every known status requires at least one HTTP(S) evidence URL. Link to specific documentation or a reproducible test report; a homepage alone is insufficient. Describe tested versions, editions and workflow limits in `notes`.
+
+Use `unknown` or omit an alternative's map entry when support has not been checked. Never derive support from a fit rating, format list, Wine result or the absence of a limitation. A partial result requires notes explaining what works and what does not. Adding sources does not independently verify the entry; keep `verified: false` until the complete review is done. The app template shows the optional structure.
+
+Existing entries remain valid without feature rows. The app dialog's Feature comparison tab shows recorded support beside the Windows app, and a migration overview using existing formats, fit, shortcuts, limitations and notes. The differences filter compares known statuses only; unknown values establish neither a match nor a difference. The migration overview does not establish feature parity.
+
 ## Installation availability
 
 Each alternative lists installation routes with `method` and `ref`. Add `distros`, `sources` and a short `notes` field to every route. Native package availability must come from that distribution's repository or the project's installation guide. Do not infer Ubuntu availability from Debian, RHEL availability from Fedora, or derivative availability from Arch.

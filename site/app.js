@@ -198,6 +198,143 @@ function renderAlternative(link, installations) {
   return box;
 }
 
+function comparisonTable(caption, names) {
+  const wrap = el("div", "table-wrap comparison-scroll");
+  wrap.tabIndex = 0;
+  wrap.setAttribute("role", "region");
+  wrap.setAttribute("aria-label", caption);
+  const table = el("table", "table comparison-table");
+  table.append(el("caption", "sr", caption));
+  const head = el("thead");
+  const row = el("tr");
+  for (const name of ["Feature", ...names]) {
+    const cell = el("th", null, name);
+    cell.setAttribute("scope", "col");
+    row.append(cell);
+  }
+  head.append(row);
+  const body = el("tbody");
+  table.append(head, body);
+  wrap.append(table);
+  return { wrap, body };
+}
+
+function comparisonRow(name, cells) {
+  const row = el("tr");
+  const label = el("th", null, name);
+  label.setAttribute("scope", "row");
+  row.append(label, ...cells);
+  return row;
+}
+
+function featureCell(support) {
+  const cell = el("td");
+  const labels = { supported: "Supported", partial: "Partial support", unsupported: "Not supported", unknown: "Unknown" };
+  const status = Object.hasOwn(labels, support?.status) ? support.status : "unknown";
+  cell.append(badge(labels[status], `feature-${status}`));
+  if (support?.notes) cell.append(el("p", "fine", support.notes));
+  const sources = renderSources(support?.sources);
+  if (sources) cell.append(sources);
+  return cell;
+}
+
+function renderComparison(app) {
+  const section = el("div", "feature-comparison");
+  section.append(el("h3", null, "Feature comparison"), el("p", "fine", "Compare the recorded support and limitations. Unknown means no evidence is recorded; it does not mean a feature is missing. Support can depend on the version, edition or workflow described in the notes."));
+  const features = app.features || [];
+  if (features.length) {
+    const filter = el("label", "comparison-filter");
+    const checkbox = el("input");
+    checkbox.type = "checkbox";
+    filter.append(checkbox, document.createTextNode("Show documented differences only"));
+    section.append(filter);
+    const { wrap, body } = comparisonTable("Feature support in the Windows app and Linux alternatives", [app.name, ...app.alternatives.map((link) => link.alternative.name)]);
+    const empty = el("p", "meta", "No documented differences. Unknown entries are not counted as matches or differences.");
+    const renderRows = () => {
+      const rows = features.filter((feature) => {
+        if (!checkbox.checked) return true;
+        const statuses = [feature.windows, ...app.alternatives.map((link) => link.features?.[feature.id])]
+          .map((support) => support?.status).filter((status) => status && status !== "unknown");
+        return new Set(statuses).size > 1;
+      });
+      body.replaceChildren(...rows.map((feature) => comparisonRow(feature.name, [featureCell(feature.windows), ...app.alternatives.map((link) => featureCell(link.features?.[feature.id]))])));
+      wrap.hidden = rows.length === 0;
+      empty.hidden = rows.length !== 0;
+    };
+    checkbox.addEventListener("change", renderRows);
+    renderRows();
+    section.append(wrap, empty);
+  } else {
+    section.append(el("p", "comparison-empty", "Detailed feature support has not been documented for this app yet. The migration overview below shows the existing catalog claims; it does not establish feature parity."));
+  }
+  if (!app.alternatives.length) {
+    section.append(el("p", "meta", "No alternatives listed yet."));
+    return section;
+  }
+  section.append(el("h3", null, "Migration overview"));
+  const { wrap, body } = comparisonTable("Migration details for Linux alternatives", app.alternatives.map((link) => link.alternative.name));
+  const fields = [
+    ["Overall fit", (link) => FIT_LABEL[link.fit]],
+    ["Opens formats", (link) => link.file_formats?.import?.join(", ")],
+    ["Saves formats", (link) => link.file_formats?.export?.join(", ")],
+    ["Keyboard shortcuts", (link) => ({ same: "Same", similar: "Similar", different: "Different" })[link.shortcuts]],
+    ["Known missing features", (link) => link.missing?.join("; ")],
+    ["Migration notes", (link) => link.notes],
+  ];
+  for (const [label, value] of fields) {
+    body.append(comparisonRow(label, app.alternatives.map((link) => el("td", null, value(link) || "Not documented"))));
+  }
+  body.append(comparisonRow("Comparison sources", app.alternatives.map((link) => {
+    const cell = el("td");
+    cell.append(renderSources(link.sources) || el("span", "fine", "Not documented"));
+    return cell;
+  })));
+  section.append(wrap);
+  return section;
+}
+
+function dialogTabs(items) {
+  const tabs = el("div", "dialog-tabs");
+  tabs.setAttribute("role", "tablist");
+  tabs.setAttribute("aria-label", "App details sections");
+  const panels = [];
+  const buttons = items.map(([id, label, panel], index) => {
+    const button = el("button", "dialog-tab", label);
+    button.type = "button";
+    button.id = `tab-${id}`;
+    button.setAttribute("role", "tab");
+    button.setAttribute("aria-controls", `panel-${id}`);
+    panel.id = `panel-${id}`;
+    panel.setAttribute("role", "tabpanel");
+    panel.setAttribute("aria-labelledby", button.id);
+    panel.tabIndex = 0;
+    panels.push(panel);
+    button.addEventListener("click", () => activate(index));
+    button.addEventListener("keydown", (event) => {
+      let next;
+      if (event.key === "ArrowRight") next = (index + 1) % items.length;
+      if (event.key === "ArrowLeft") next = (index + items.length - 1) % items.length;
+      if (event.key === "Home") next = 0;
+      if (event.key === "End") next = items.length - 1;
+      if (next === undefined) return;
+      event.preventDefault();
+      activate(next);
+      buttons[next].focus();
+    });
+    return button;
+  });
+  function activate(index) {
+    buttons.forEach((button, i) => {
+      button.setAttribute("aria-selected", String(i === index));
+      button.tabIndex = i === index ? 0 : -1;
+      panels[i].hidden = i !== index;
+    });
+  }
+  activate(0);
+  tabs.append(...buttons);
+  return [tabs, ...panels];
+}
+
 function openApp(app) {
   if (!state.dialog) {
     state.dialog = el("dialog", "app-dialog");
@@ -219,12 +356,13 @@ function openApp(app) {
   body.append(el("p", "meta", `${app.vendor} · ${app.category}`));
   if (!app.verified) body.append(el("p", "fine", "Unverified comparison. Review sources and migration notes."));
   else body.append(el("p", "fine", `Last complete independent review: ${app.verified_on}.`));
+  const overview = el("div");
   const controls = el("div", "catalog-toolbar dialog-toolbar");
   const label = el("label", null, "Installation options for");
   label.htmlFor = "detail-distro";
   const select = distroSelect("detail-distro");
   controls.append(label, select);
-  body.append(controls, el("p", "fine", "Installation availability is not a tested support guarantee. Check release, architecture and runtime requirements."));
+  overview.append(controls, el("p", "fine", "Installation availability is not a tested support guarantee. Check release, architecture and runtime requirements."));
   const alternatives = el("div", "detail-alternatives");
   const installations = [];
   for (const link of app.alternatives) alternatives.append(renderAlternative(link, installations));
@@ -234,7 +372,11 @@ function openApp(app) {
     $("distro").value = state.distro;
     for (const { alt, container } of installations) container.replaceChildren(renderInstall(alt));
   });
-  body.append(alternatives, renderDetails(app));
+  overview.append(alternatives, renderDetails(app));
+  body.append(...dialogTabs([
+    ["overview", "Alternatives & installation", overview],
+    ["features", "Feature comparison", renderComparison(app)],
+  ]));
   dialog.replaceChildren(header, body);
   dialog.showModal();
   dialog.scrollTop = 0;

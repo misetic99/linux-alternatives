@@ -35,6 +35,11 @@ function draft(appEntry, alternatives, reports) {
     "",
     "### Current comparison claims", "",
   ];
+  for (const feature of app.features || []) {
+    lines.push(`- Windows feature ${plain(feature.name)} (${plain(feature.id)}): ${plain(feature.windows.status)}`);
+    if (feature.windows.notes) lines.push(`  - Notes: ${plain(feature.windows.notes)}`);
+    for (const url of feature.windows.sources || []) lines.push(`  - Source: ${source(url)}`);
+  }
   if (!app.alternatives.length) lines.push("No alternatives are listed. Investigate candidates without guessing their suitability.", "");
   for (const comparison of app.alternatives) {
     const entry = alternatives.get(comparison.id);
@@ -53,6 +58,12 @@ function draft(appEntry, alternatives, reports) {
       for (const feature of comparison.missing) lines.push(`  - ${plain(feature)}`);
     }
     if (comparison.notes) lines.push(`- Comparison notes: ${plain(comparison.notes)}`);
+    for (const feature of app.features || []) {
+      const support = comparison.features?.[feature.id];
+      lines.push(`- Feature ${plain(feature.name)}: ${plain(support?.status || "unknown")}`);
+      if (support?.notes) lines.push(`  - Notes: ${plain(support.notes)}`);
+      for (const url of support?.sources || []) lines.push(`  - Source: ${source(url)}`);
+    }
     lines.push("- Comparison sources:");
     for (const url of comparison.sources || []) lines.push(`  - ${source(url)}`);
     if (!comparison.sources?.length) lines.push("  - Missing: add claim-specific documentation or reproducible test evidence.");

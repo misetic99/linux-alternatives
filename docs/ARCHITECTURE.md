@@ -120,6 +120,14 @@ erDiagram
 
 The app's summary status is **derived** at build time from its reports (the most common status among its reports; ties go to the most recent report), not typed by hand. A curated `wine.summary` text can still be written for context. This keeps the headline number honest as reports accumulate.
 
+### Feature comparisons
+
+Apps may supply an optional `features` array of `{ id, name, windows }` rows. Alternative links use an optional `features` map from app-scoped feature ids to support objects. Each support object records `status` (`supported`, `partial`, `unsupported`, `unknown`), optional `notes` and evidence `sources`. Known statuses require at least one HTTP(S) source. The validator rejects duplicate row ids and alternative references to undefined rows. Notes scope claims to specific versions, editions and workflows.
+
+These additions preserve existing YAML and API consumers; no migration is required. The full JSON API retains feature rows and support objects without deriving support or verification. Feature source URLs participate in the link inventory, and verification drafts include the claims and their evidence.
+
+The app dialog has keyboard-accessible Alternatives & installation and Feature comparison tabs. Comparison tables show Windows and alternative support side by side, with explicit unknown cells for omitted claims. A differences filter compares only recorded known statuses. An additional migration table uses existing fit, formats, shortcuts, missing features, notes and source fields. Legacy entries show an explicit missing-data message rather than inferred support. Tables scroll horizontally on narrow screens; community text uses `textContent`.
+
 ### Installation routes
 
 An alternative's `install` array contains all sourced installation options, rather than a single preferred command. Each route can carry `distros` (distribution ids), `sources` (repository or project URLs), `notes` (release, architecture and setup requirements), and Snap-only `classic` confinement. These optional additions preserve existing data and API consumers. New native methods are Zypper, APK, XBPS, eopkg, Portage and Nix, alongside APT, DNF, Pacman, Flatpak and Snap.

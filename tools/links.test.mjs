@@ -5,6 +5,16 @@ import { collectLinks, inventoryDigest, normaliseLink, probeLink, requestUrl, is
 
 const response = (status, headers = {}, body = "") => ({ status, headers: { "content-type": "application/json", ...headers }, body });
 
+test("feature evidence sources retain their Windows and alternative field references", () => {
+  const inventory = collectLinks([{ kind: "app", file: "apps/editor.yaml", data: {
+    id: "editor",
+    features: [{ id: "workflow", windows: { status: "supported", sources: ["https://example.org/evidence"] } }],
+    alternatives: [{ id: "replacement", features: { workflow: { status: "unsupported", sources: ["https://example.org/evidence"] } } }],
+  } }]);
+  assert.equal(inventory.length, 1);
+  assert.deepEqual(inventory[0].references.map((ref) => ref.field), ["alternatives[0].features.workflow.sources[0]", "features[0].windows.sources[0]"]);
+});
+
 test("URL inventory deduplicates fragments and retains all source fields and query strings", () => {
   const entries = [
     { kind: "app", file: "apps/foo.yaml", data: { id: "foo", homepage: "https://example.org/#intro", alternatives: [{ sources: ["https://example.org/", "https://example.org/?v=2"] }] } },

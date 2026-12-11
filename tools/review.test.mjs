@@ -15,6 +15,21 @@ const alt = (extra = {}) => ({
   data: { id: "editor", name: "Editor", homepage: "https://example.org/", license: "MIT", install: [], ...extra },
 });
 
+test("review drafts retain feature claims, unknowns, scope notes and evidence", () => {
+  const [task] = buildReviewTasks([app("suite", "office", {
+    features: [
+      { id: "workflow", name: "Workflow", windows: { status: "supported", sources: ["https://example.org/windows"] } },
+      { id: "other", name: "Other workflow", windows: { status: "unknown", notes: "Version not checked." } },
+    ],
+    alternatives: [{ id: "editor", fit: "partial", features: {
+      workflow: { status: "partial", notes: "Version 2: export only.", sources: ["https://example.org/limits"] },
+    } }],
+  }), alt()]).tasks;
+  for (const text of ["Windows feature Workflow", "supported", "Feature Workflow: partial", "Feature Other workflow: unknown", "Version 2: export only.", "Version not checked.", "https://example.org/windows", "https://example.org/limits"]) {
+    assert.ok(task.body.includes(text), text);
+  }
+});
+
 test("review tasks exclude verified apps, prefer thin professional categories and do not change input", () => {
   const entries = [app("graphics"), app("cad-one", "cad"), app("cad-two", "cad", { verified: true }), app("audio", "audio"), app("engineering", "engineering"), app("legacy", "office", { verified: undefined })];
   const original = structuredClone(entries);
