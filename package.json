@@ -17,7 +17,7 @@
     "report:draft": "node tools/report-draft.mjs"
   },
   "devDependencies": {
-    "ajv": "^8.17.1",
+    "ajv": "^8.21.0",
     "ajv-formats": "^3.0.1",
     "yaml": "^2.6.0"
   }
